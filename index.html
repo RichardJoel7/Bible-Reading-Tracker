@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- Meta tag for mobile responsiveness and native app feel -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Bible Reading Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: "#2f8d4d",
+            secondary: "#0F172A",
+            accent: "#FF1493",
+            dark: { 900: "#050505", 800: "#0A0A0A", 700: "#121212" }
+          },
+          fontFamily: { sans: ['Outfit', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Outfit', sans-serif;
+      background-color: #050505;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(47, 141, 77, 0.25), transparent 50%),
+        radial-gradient(circle at 0% 50%, rgba(255, 20, 147, 0.1), transparent 50%);
+      color: #f3f4f6;
+      overflow-x: hidden;
+      min-height: 100vh;
+      margin: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    }
+    .glass-button {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: all 0.3s ease;
+    }
+    .glass-button:hover, .glass-button:active {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+    .neon-text {
+      text-shadow: 0 0 10px rgba(47, 141, 77, 0.5);
+    }
+    /* Custom Scrollbar for mobile vibe */
+    ::-webkit-scrollbar { width: 0px; background: transparent; }
+    
+    /* View Transitions */
+    #login-view, #dashboard-view, #module-view {
+      transition: opacity 0.4s ease;
+    }
+    .hidden-view {
+      display: none !important;
+    }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2f8d4d, #46b86a);
+      transition: width 0.25s ease;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen">
+  <button id="lang-toggle" class="fixed top-4 right-4 z-[60] glass-button px-3 py-2 rounded-lg text-sm font-semibold">தமிழ்</button>
+
+  <!-- App Header (Hidden on Login) -->
+  <header id="app-header" class="sticky top-0 z-50 glass-panel border-b border-white/10 hidden-view">
+    <div class="px-4 h-16 flex items-center justify-between max-w-lg mx-auto w-full">
+      <div class="flex items-center gap-3">
+        <div class="p-2 rounded-lg bg-white/5 backdrop-blur-sm border border-white/10 text-primary">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <h1 id="app-title" class="text-lg font-bold text-white">
+          Bible <span class="text-primary neon-text">Tracker</span>
+        </h1>
+      </div>
+      <div id="user-avatar" class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold border border-primary/30 text-xs">
+        <!-- Initials populated via JS -->
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-grow flex flex-col relative overflow-y-auto">
+    
+    <!-- LOGIN VIEW -->
+    <div id="login-view" class="flex-grow flex flex-col items-center justify-center p-6 w-full max-w-md mx-auto">
+      <div class="w-full glass-panel p-8 rounded-3xl flex flex-col items-center text-center gap-6">
+        <div class="w-20 h-20 rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 flex items-center justify-center text-primary shadow-lg shadow-primary/20 mb-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        
+        <div>
+          <h2 id="login-title" class="text-2xl font-bold tracking-tight text-white mb-2">Welcome</h2>
+          <p id="login-subtitle" class="text-sm text-gray-400">Sign in to track your daily reading progress</p>
+        </div>
+
+        <!-- Google Sign-In Container -->
+        <div id="g_id_onload"
+             data-client_id="99530898314-ljp77o0qcgpl9ci0ub39rdfrrtv3k79p.apps.googleusercontent.com"
+             data-context="signin"
+             data-ux_mode="popup"
+             data-callback="handleCredentialResponse"
+             data-auto_prompt="false">
+        </div>
+        
+        <div class="g_id_signin mt-2"
+             data-type="standard"
+             data-shape="pill"
+             data-theme="outline"
+             data-text="signin_with"
+             data-size="large"
+             data-logo_alignment="left">
+        </div>
+
+        <div id="login-loader" class="hidden mt-4 flex flex-col items-center gap-2">
+          <div class="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-primary"></div>
+          <p id="authenticating-text" class="text-xs text-primary animate-pulse">Authenticating...</p>
+        </div>
+        <p id="login-error" class="hidden text-xs text-accent mt-2"></p>
+      </div>
+    </div>
+
+    <!-- DASHBOARD VIEW -->
+    <div id="dashboard-view" class="hidden-view flex-grow flex flex-col p-4 w-full max-w-lg mx-auto gap-6 mt-4 pb-12">
+      <div class="px-2">
+        <h2 id="dashboard-title" class="text-2xl font-bold text-white">Select a Module</h2>
+        <p id="dashboard-subtitle" class="text-sm text-gray-400 mt-1">Choose your preferred reading track</p>
+      </div>
+
+      <div class="flex flex-col gap-4">
+        <!-- Module A: Chronological Journey -->
+        <button onclick="openModule('chronological')" class="glass-panel w-full rounded-2xl p-6 flex flex-col items-start text-left hover:border-primary/50 transition-all duration-300 group active:scale-[0.98]">
+          <div class="w-12 h-12 rounded-full bg-primary/20 text-primary flex items-center justify-center mb-4 group-hover:bg-primary group-hover:text-white transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h3 id="chrono-module-title" class="text-xl font-bold text-white mb-2">Chronological Journey</h3>
+          <p id="chrono-module-subtitle" class="text-sm text-gray-400 leading-relaxed">Read the events of the Bible in the order they actually occurred historically.</p>
+          <div class="w-full mt-4">
+            <div class="flex items-center justify-between text-xs text-gray-300 mb-1">
+              <span id="chrono-count">0 / 365</span>
+              <span id="chrono-percent">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="chrono-progress" class="progress-fill" style="width:0%"></div>
+            </div>
+          </div>
+        </button>
+
+        <!-- Module B: Canonical Index -->
+        <button onclick="openModule('canonical')" class="glass-panel w-full rounded-2xl p-6 flex flex-col items-start text-left hover:border-accent/50 transition-all duration-300 group active:scale-[0.98]">
+          <div class="w-12 h-12 rounded-full bg-accent/20 text-accent flex items-center justify-center mb-4 group-hover:bg-accent group-hover:text-white transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+            </svg>
+          </div>
+          <h3 id="canon-module-title" class="text-xl font-bold text-white mb-2">Canonical Index</h3>
+          <p id="canon-module-subtitle" class="text-sm text-gray-400 leading-relaxed">Navigate directly through the traditional book, chapter, and verse structure.</p>
+          <div class="w-full mt-4">
+            <div class="flex items-center justify-between text-xs text-gray-300 mb-1">
+              <span id="canon-count">0 / 1189</span>
+              <span id="canon-percent">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="canon-progress" class="progress-fill" style="width:0%"></div>
+            </div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- MODULE VIEW -->
+    <div id="module-view" class="hidden-view flex-grow flex flex-col p-4 w-full max-w-lg mx-auto gap-4 mt-2 pb-10">
+      <div class="flex items-center justify-between">
+        <button id="module-back-btn" onclick="backToDashboard()" class="glass-button px-3 py-2 rounded-lg text-sm">Back</button>
+        <h2 id="module-title" class="text-lg font-bold">Module</h2>
+        <div class="w-14"></div>
+      </div>
+
+      <div class="glass-panel rounded-2xl p-4">
+        <div class="flex items-center justify-between text-sm text-gray-300 mb-2">
+          <span id="module-count">0 / 0</span>
+          <span id="module-percent">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="module-progress" class="progress-fill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div id="module-loading" class="hidden text-center text-sm text-gray-400 py-3">Loading...</div>
+      <div id="module-list" class="flex flex-col gap-2"></div>
+    </div>
+
+  </main>
+
+  <script>
+    // --- CONFIGURATION ---
+    // IMPORTANT: Deploy your Apps Script as a Web App (Execute as: Me, Who has access: Anyone)
+    // and paste the Web App URL below. It should end with /exec.
+    const API_URL = "https://script.google.com/macros/s/AKfycbxb_ayZuFUWTV9G2YoIkkdVRS9k5w58FLjz7vLM1HotRV2-HnyX2wDnMMy8sttTBABEdQ/exec";
+    
+    let currentUser = null; // Will store { email, name }
+    let activeModule = null;
+    let activeModuleData = null;
+    let currentLang = localStorage.getItem('bible_tracker_lang') || 'en';
+    
+    const i18n = {
+      en: {
+        appTitle: 'Bible <span class="text-primary neon-text">Tracker</span>',
+        loginTitle: 'Welcome',
+        loginSubtitle: 'Sign in to track your daily reading progress',
+        authenticating: 'Authenticating...',
+        dashboardTitle: 'Select a Module',
+        dashboardSubtitle: 'Choose your preferred reading track',
+        chronoTitle: 'Chronological Journey',
+        chronoSubtitle: 'Read the events of the Bible in the order they actually occurred historically.',
+        canonTitle: 'Canonical Index',
+        canonSubtitle: 'Navigate directly through the traditional book, chapter, and verse structure.',
+        back: 'Back',
+        loading: 'Loading...',
+        moduleChrono: 'Chronological Journey',
+        moduleCanon: 'Canonical Index',
+        loginRequired: 'Please sign in to Google to use this app.',
+        loginDbFail: 'Database registration failed.',
+        moduleLoadFail: 'Failed to load module.',
+        langBtn: 'தமிழ்'
+      },
+      ta: {
+        appTitle: 'வேதாகம <span class="text-primary neon-text">ட்ராக்கர்</span>',
+        loginTitle: 'வரவேற்கிறோம்',
+        loginSubtitle: 'தினசரி வேதாகம வாசிப்பு முன்னேற்றத்தை பதிவு செய்ய உள்நுழையவும்',
+        authenticating: 'அடையாளப்படுத்தப்படுகிறது...',
+        dashboardTitle: 'ஒரு தொகுதியை தேர்ந்தெடுக்கவும்',
+        dashboardSubtitle: 'உங்கள் வாசிப்பு பாதையை தேர்வு செய்யவும்',
+        chronoTitle: 'காலவரிசை பயணம்',
+        chronoSubtitle: 'வரலாற்று நிகழ்ச்சிகள் நடந்த வரிசையில் வேதாகமத்தை வாசிக்கவும்.',
+        canonTitle: 'மரபு அட்டவணை',
+        canonSubtitle: 'புத்தகம், அதிகாரம், வசனம் அடிப்படையிலான மரபு அமைப்பில் செல்லவும்.',
+        back: 'பின்',
+        loading: 'ஏற்றப்படுகிறது...',
+        moduleChrono: 'காலவரிசை பயணம்',
+        moduleCanon: 'மரபு அட்டவணை',
+        loginRequired: 'இந்த செயலியை பயன்படுத்த Google-இல் உள்நுழையவும்.',
+        loginDbFail: 'தரவுத்தள பதிவு தோல்வியடைந்தது.',
+        moduleLoadFail: 'தொகுதி தரவை ஏற்ற முடியவில்லை.',
+        langBtn: 'EN'
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyLanguage(currentLang);
+      document.getElementById('lang-toggle').addEventListener('click', toggleLanguage);
+      
+      // Check for saved session
+      const savedUser = localStorage.getItem('bible_tracker_user');
+      if (savedUser) {
+        try {
+          currentUser = JSON.parse(savedUser);
+          document.querySelector('.g_id_signin').classList.add('hidden');
+          document.getElementById('login-loader').classList.remove('hidden');
+          authenticateWithBackend(currentUser.email, currentUser.name);
+        } catch (e) {
+          localStorage.removeItem('bible_tracker_user');
+        }
+      }
+    });
+
+    // --- GOOGLE IDENTITY SERVICES CALLBACK ---
+    function handleCredentialResponse(response) {
+      if (response.credential) {
+        const payload = parseJwt(response.credential);
+        if (payload && payload.email) {
+          currentUser = {
+            email: payload.email,
+            name: payload.name || payload.email.split('@')[0]
+          };
+          localStorage.setItem('bible_tracker_user', JSON.stringify(currentUser));
+          
+          document.querySelector('.g_id_signin').classList.add('hidden');
+          document.getElementById('login-loader').classList.remove('hidden');
+          document.getElementById('login-error').classList.add('hidden');
+          
+          authenticateWithBackend(currentUser.email, currentUser.name);
+        }
+      }
+    }
+
+    function parseJwt(token) {
+      try {
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+        }).join(''));
+        return JSON.parse(jsonPayload);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // --- API COMMUNICATION ---
+    async function apiCall(payload) {
+      if (currentUser) {
+        payload.email = currentUser.email;
+        if (!payload.name) payload.name = currentUser.name;
+      }
+      
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" }, // text/plain prevents CORS preflight issues
+          body: JSON.stringify(payload)
+        });
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        return await response.json();
+      } catch (error) {
+        console.error("API Error:", error);
+        return { success: false, message: error.message };
+      }
+    }
+
+    async function authenticateWithBackend(email, name) {
+      const res = await apiCall({ action: 'login', email, name });
+      if (res && res.success) {
+        showDashboard(currentUser);
+        loadProgressSummary();
+      } else {
+        showLoginError(res.message || i18n[currentLang].loginDbFail);
+        document.querySelector('.g_id_signin').classList.remove('hidden');
+        document.getElementById('login-loader').classList.add('hidden');
+        localStorage.removeItem('bible_tracker_user');
+      }
+    }
+
+    async function loadProgressSummary() {
+      const res = await apiCall({ action: 'getSummary' });
+      if (res && res.success) {
+        updateDashboardProgress(
+          res.chronological.completedCount,
+          res.chronological.total,
+          res.chronological.progressPercent,
+          res.canonical.completedCount,
+          res.canonical.total,
+          res.canonical.progressPercent
+        );
+      }
+    }
+
+    async function openModule(moduleType) {
+      activeModule = moduleType;
+      document.getElementById('dashboard-view').classList.add('hidden-view');
+      document.getElementById('module-view').classList.remove('hidden-view');
+      document.getElementById('module-title').innerText = moduleType === 'chronological' ? i18n[currentLang].moduleChrono : i18n[currentLang].moduleCanon;
+      document.getElementById('module-loading').classList.remove('hidden');
+      document.getElementById('module-list').innerHTML = '';
+
+      const res = await apiCall({ action: 'getModuleData', module: moduleType });
+      
+      document.getElementById('module-loading').classList.add('hidden');
+      if (res && res.success) {
+        activeModuleData = res;
+        renderModuleData(res);
+      } else {
+        document.getElementById('module-list').innerHTML = `<div class="text-red-400 text-sm">${res.message || i18n[currentLang].moduleLoadFail}</div>`;
+      }
+    }
+
+    async function updateItemProgress(itemId, completed) {
+      if (!activeModule) return;
+      
+      // Optimistic update locally
+      if (activeModuleData) {
+        const idx = activeModuleData.items.findIndex(it => it.id === itemId);
+        if (idx > -1) activeModuleData.items[idx].completed = completed;
+      }
+      
+      const res = await apiCall({ action: 'setProgress', module: activeModule, itemId, completed });
+      
+      if (res && res.success) {
+        if (activeModuleData) {
+          activeModuleData.completedCount = res.completedCount;
+          activeModuleData.progressPercent = res.progressPercent;
+          document.getElementById('module-count').innerText = `${res.completedCount} / ${res.total}`;
+          document.getElementById('module-percent').innerText = `${res.progressPercent.toFixed(1)}%`;
+          document.getElementById('module-progress').style.width = `${Math.max(0, Math.min(100, res.progressPercent))}%`;
+        }
+        loadProgressSummary(); // Refresh dashboard stats in background
+      } else {
+        // Revert optimistic update on failure (optional, but good UX)
+        console.error("Failed to save progress:", res.message);
+      }
+    }
+
+    // --- UI HELPERS ---
+    function toggleLanguage() {
+      currentLang = currentLang === 'en' ? 'ta' : 'en';
+      localStorage.setItem('bible_tracker_lang', currentLang);
+      applyLanguage(currentLang);
+      if (activeModuleData) renderModuleData(activeModuleData);
+    }
+
+    function applyLanguage(lang) {
+      const t = i18n[lang] || i18n.en;
+      document.getElementById('app-title').innerHTML = t.appTitle;
+      document.getElementById('login-title').innerText = t.loginTitle;
+      document.getElementById('login-subtitle').innerText = t.loginSubtitle;
+      document.getElementById('authenticating-text').innerText = t.authenticating;
+      document.getElementById('dashboard-title').innerText = t.dashboardTitle;
+      document.getElementById('dashboard-subtitle').innerText = t.dashboardSubtitle;
+      document.getElementById('chrono-module-title').innerText = t.chronoTitle;
+      document.getElementById('chrono-module-subtitle').innerText = t.chronoSubtitle;
+      document.getElementById('canon-module-title').innerText = t.canonTitle;
+      document.getElementById('canon-module-subtitle').innerText = t.canonSubtitle;
+      document.getElementById('module-back-btn').innerText = t.back;
+      document.getElementById('module-loading').innerText = t.loading;
+      document.getElementById('lang-toggle').innerText = t.langBtn;
+      if (activeModule) {
+        document.getElementById('module-title').innerText = activeModule === 'chronological' ? t.moduleChrono : t.moduleCanon;
+      }
+    }
+
+    function showLoginError(msg) {
+      document.getElementById('login-loader').classList.add('hidden');
+      const errEl = document.getElementById('login-error');
+      errEl.innerText = msg;
+      errEl.classList.remove('hidden');
+    }
+
+    function showDashboard(userData) {
+      // Toggle views via CSS classes
+      document.getElementById('login-view').classList.add('hidden-view');
+      document.getElementById('app-header').classList.remove('hidden-view');
+      document.getElementById('dashboard-view').classList.remove('hidden-view');
+
+      // Set user initials in header avatar
+      if (userData && userData.name) {
+        const initials = userData.name.substring(0, 2).toUpperCase();
+        document.getElementById('user-avatar').innerText = initials;
+      }
+    }
+
+    function updateDashboardProgress(chronoCount, chronoTotal, chronoPercent, canonCount, canonTotal, canonPercent) {
+      document.getElementById('chrono-count').innerText = `${chronoCount} / ${chronoTotal}`;
+      document.getElementById('chrono-percent').innerText = `${chronoPercent.toFixed(1)}%`;
+      document.getElementById('chrono-progress').style.width = `${Math.max(0, Math.min(100, chronoPercent))}%`;
+
+      document.getElementById('canon-count').innerText = `${canonCount} / ${canonTotal}`;
+      document.getElementById('canon-percent').innerText = `${canonPercent.toFixed(1)}%`;
+      document.getElementById('canon-progress').style.width = `${Math.max(0, Math.min(100, canonPercent))}%`;
+    }
+
+    function renderModuleData(data) {
+      document.getElementById('module-count').innerText = `${data.completedCount} / ${data.total}`;
+      document.getElementById('module-percent').innerText = `${data.progressPercent.toFixed(1)}%`;
+      document.getElementById('module-progress').style.width = `${Math.max(0, Math.min(100, data.progressPercent))}%`;
+
+      const list = document.getElementById('module-list');
+      list.innerHTML = '';
+      const frag = document.createDocumentFragment();
+
+      data.items.forEach(item => {
+        const row = document.createElement('label');
+        row.className = 'glass-panel rounded-xl p-3 flex items-start gap-3 cursor-pointer';
+        const itemTitle = currentLang === 'ta' ? (item.titleTa || item.title) : item.title;
+        const itemSubtitle = currentLang === 'ta' ? (item.subtitleTa || item.subtitle) : item.subtitle;
+        row.innerHTML = `
+          <input type="checkbox" class="mt-1 h-4 w-4 accent-primary" ${item.completed ? 'checked' : ''} data-id="${item.id}">
+          <div class="flex flex-col">
+            <span class="text-sm font-semibold text-white">${itemTitle}</span>
+            <span class="text-xs text-gray-400">${itemSubtitle}</span>
+          </div>
+        `;
+        const checkbox = row.querySelector('input');
+        checkbox.addEventListener('change', () => updateItemProgress(item.id, checkbox.checked));
+        frag.appendChild(row);
+      });
+      list.appendChild(frag);
+    }
+
+    function backToDashboard() {
+      document.getElementById('module-view').classList.add('hidden-view');
+      document.getElementById('dashboard-view').classList.remove('hidden-view');
+    }
+  </script>
+</body>
+</html>
